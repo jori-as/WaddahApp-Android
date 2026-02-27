@@ -1,0 +1,461 @@
+﻿using UnityEngine;
+using TMPro;
+using UnityEngine.UI;
+using Firebase.Auth;
+using Firebase.Extensions;
+
+public class AuthUIManager : MonoBehaviour
+{
+    // =========================
+    // Panels
+    // =========================
+    [Header("Panels")]
+    public GameObject signUpPanel;
+    public GameObject loginPanel;
+    public GameObject resetPanel;
+
+    // =========================
+    // Sign Up UI
+    // =========================
+    [Header("Sign Up - Inputs")]
+    public TMP_InputField su_nameField;
+    public TMP_InputField su_emailField;
+    public TMP_InputField su_passwordField;
+    public TMP_InputField su_confirmPasswordField;
+
+    [Header("Sign Up - Button")]
+    public Button su_signUpButton;
+
+    [Header("Sign Up - Inline Errors")]
+    public TextMeshProUGUI su_nameErrorText;
+    public TextMeshProUGUI su_emailErrorText;
+    public TextMeshProUGUI su_passwordErrorText;
+    public TextMeshProUGUI su_confirmPasswordErrorText;
+
+    // =========================
+    // Login UI
+    // =========================
+    [Header("Login - Inputs")]
+    public TMP_InputField li_emailField;
+    public TMP_InputField li_passwordField;
+
+    [Header("Login - Buttons")]
+    public Button li_loginButton;
+
+    [Header("Login - Inline Errors")]
+    public TextMeshProUGUI li_emailErrorText;
+    public TextMeshProUGUI li_passwordErrorText;
+
+    // =========================
+    // Reset UI
+    // =========================
+    [Header("Reset - Inputs")]
+    public TMP_InputField re_emailField;
+
+    [Header("Reset - Buttons")]
+    public Button re_sendButton;
+
+    [Header("Reset - Inline Errors")]
+    public TextMeshProUGUI re_emailErrorText;
+
+    // =========================
+    // Navigation Buttons (optional)
+    // =========================
+    [Header("Navigation Buttons (optional)")]
+    public Button toLoginButton;     // from signup -> login
+    public Button toSignUpButton;    // from login -> signup
+    public Button toResetButton;     // from login -> reset
+    public Button resetBackToLoginButton; // from reset -> login
+
+    // =========================
+    // Popup + Loading
+    // =========================
+    [Header("Popup (general messages)")]
+    public GameObject popupPanel;
+    public TextMeshProUGUI popupText;
+    public Button popupOkButton;
+
+    [Header("Popup (ONLY for existing account - optional)")]
+    public GameObject alreadyExistsPopupPanel;
+    public TextMeshProUGUI alreadyExistsPopupText;
+    public Button alreadyExistsPopupOkButton;
+
+    [Header("Optional")]
+    public GameObject loadingPanel;
+
+    private FirebaseAuth auth;
+
+    void Start()
+    {
+        auth = FirebaseAuth.DefaultInstance;
+
+        // --- Sign up listeners ---
+        if (su_signUpButton != null) su_signUpButton.onClick.AddListener(OnSignUpClicked);
+        if (su_nameField != null) su_nameField.onValueChanged.AddListener(_ => ValidateSignUpLive());
+        if (su_emailField != null) su_emailField.onValueChanged.AddListener(_ => ValidateSignUpLive());
+        if (su_passwordField != null) su_passwordField.onValueChanged.AddListener(_ => ValidateSignUpLive());
+        if (su_confirmPasswordField != null) su_confirmPasswordField.onValueChanged.AddListener(_ => ValidateSignUpLive());
+
+        // --- Login listeners ---
+        if (li_loginButton != null) li_loginButton.onClick.AddListener(OnLoginClicked);
+        if (li_emailField != null) li_emailField.onValueChanged.AddListener(_ => ValidateLoginLive());
+        if (li_passwordField != null) li_passwordField.onValueChanged.AddListener(_ => ValidateLoginLive());
+
+        // --- Reset listeners ---
+        if (re_sendButton != null) re_sendButton.onClick.AddListener(OnResetClicked);
+        if (re_emailField != null) re_emailField.onValueChanged.AddListener(_ => ValidateResetLive());
+
+        // --- Navigation listeners ---
+        if (toLoginButton != null) toLoginButton.onClick.AddListener(() => ShowPanel(loginPanel));
+        if (toSignUpButton != null) toSignUpButton.onClick.AddListener(() => ShowPanel(signUpPanel));
+        if (toResetButton != null) toResetButton.onClick.AddListener(() => ShowPanel(resetPanel));
+        if (resetBackToLoginButton != null) resetBackToLoginButton.onClick.AddListener(() => ShowPanel(loginPanel));
+
+        // --- Popup listeners ---
+        if (popupOkButton != null) popupOkButton.onClick.AddListener(HidePopup);
+        if (alreadyExistsPopupOkButton != null) alreadyExistsPopupOkButton.onClick.AddListener(HideAlreadyExistsPopup);
+
+        HidePopup();
+        HideAlreadyExistsPopup();
+
+        // Initial validation
+        ValidateSignUpLive();
+        ValidateLoginLive();
+        ValidateResetLive();
+
+        // Optional: decide which panel shows first
+        // ShowPanel(loginPanel);
+    }
+
+    // =========================
+    // Panel Handling
+    // =========================
+    void ShowPanel(GameObject panelToShow)
+    {
+        if (signUpPanel != null) signUpPanel.SetActive(panelToShow == signUpPanel);
+        if (loginPanel != null) loginPanel.SetActive(panelToShow == loginPanel);
+        if (resetPanel != null) resetPanel.SetActive(panelToShow == resetPanel);
+
+        HidePopup();
+        HideAlreadyExistsPopup();
+
+        ValidateSignUpLive();
+        ValidateLoginLive();
+        ValidateResetLive();
+    }
+
+    // =========================
+    // Validation - Sign Up
+    // =========================
+    void ValidateSignUpLive()
+    {
+        SetInlineError(su_nameErrorText, "");
+        SetInlineError(su_emailErrorText, "");
+        SetInlineError(su_passwordErrorText, "");
+        SetInlineError(su_confirmPasswordErrorText, "");
+
+        if (su_signUpButton == null ||
+            su_nameField == null || su_emailField == null || su_passwordField == null || su_confirmPasswordField == null)
+            return;
+
+        string name = su_nameField.text.Trim();
+        string email = su_emailField.text.Trim();
+        string password = su_passwordField.text;
+        string confirm = su_confirmPasswordField.text;
+
+        bool nameOk = !string.IsNullOrEmpty(name);
+        bool emailOk = !string.IsNullOrEmpty(email) && IsValidEmail(email);
+        bool passwordOk = password.Length >= 8 && HasNumber(password);
+        bool confirmOk = password == confirm && !string.IsNullOrEmpty(confirm);
+
+        if (!nameOk && su_nameField.text.Length > 0)
+            SetInlineError(su_nameErrorText, "الرجاء إدخال الاسم");
+
+        if (su_emailField.text.Length > 0 && !emailOk)
+            SetInlineError(su_emailErrorText, "البريد الإلكتروني غير صحيح");
+
+        if (su_passwordField.text.Length > 0 && !passwordOk)
+            SetInlineError(su_passwordErrorText, "كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على رقم");
+
+        if (su_confirmPasswordField.text.Length > 0 && !confirmOk)
+            SetInlineError(su_confirmPasswordErrorText, "كلمة المرور غير متطابقة");
+
+        su_signUpButton.interactable = nameOk && emailOk && passwordOk && confirmOk;
+    }
+
+    // =========================
+    // Validation - Login
+    // =========================
+    void ValidateLoginLive()
+    {
+        SetInlineError(li_emailErrorText, "");
+        SetInlineError(li_passwordErrorText, "");
+
+        if (li_loginButton == null || li_emailField == null || li_passwordField == null)
+            return;
+
+        string email = li_emailField.text.Trim();
+        string pass = li_passwordField.text;
+
+        bool emailOk = !string.IsNullOrEmpty(email) && IsValidEmail(email);
+        bool passOk = !string.IsNullOrEmpty(pass);
+
+        if (li_emailField.text.Length > 0 && !emailOk)
+            SetInlineError(li_emailErrorText, "البريد الإلكتروني غير صحيح");
+
+        if (li_passwordField.text.Length > 0 && !passOk)
+            SetInlineError(li_passwordErrorText, "الرجاء إدخال كلمة المرور");
+
+        li_loginButton.interactable = emailOk && passOk;
+    }
+
+    // =========================
+    // Validation - Reset
+    // =========================
+    void ValidateResetLive()
+    {
+        SetInlineError(re_emailErrorText, "");
+
+        if (re_sendButton == null || re_emailField == null)
+            return;
+
+        string email = re_emailField.text.Trim();
+        bool emailOk = !string.IsNullOrEmpty(email) && IsValidEmail(email);
+
+        if (re_emailField.text.Length > 0 && !emailOk)
+            SetInlineError(re_emailErrorText, "البريد الإلكتروني غير صحيح");
+
+        re_sendButton.interactable = emailOk;
+    }
+
+    // =========================
+    // Actions - Sign Up
+    // =========================
+    void OnSignUpClicked()
+    {
+        ValidateSignUpLive();
+        if (su_signUpButton == null || !su_signUpButton.interactable) return;
+
+        string name = su_nameField.text.Trim();
+        string email = su_emailField.text.Trim();
+        string password = su_passwordField.text;
+
+        SetLoading(true);
+        su_signUpButton.interactable = false;
+
+        auth.CreateUserWithEmailAndPasswordAsync(email, password).ContinueWithOnMainThread(task =>
+        {
+            SetLoading(false);
+
+            if (task.IsFaulted)
+            {
+                HandleFirebaseError(task.Exception);
+                ValidateSignUpLive();
+                return;
+            }
+
+            FirebaseUser newUser = task.Result.User;
+            UpdateUserProfile(newUser, name);
+        });
+    }
+
+    void UpdateUserProfile(FirebaseUser user, string displayName)
+    {
+        UserProfile profile = new UserProfile { DisplayName = displayName };
+
+        user.UpdateUserProfileAsync(profile).ContinueWithOnMainThread(task =>
+        {
+            // even if profile update fails, user is created; you can decide what to do.
+            ShowPopup("تم إنشاء الحساب بنجاح");
+            ClearSignUpFields();
+            ValidateSignUpLive();
+
+            // Optional: go to login panel automatically
+            // ShowPanel(loginPanel);
+        });
+    }
+
+    void ClearSignUpFields()
+    {
+        if (su_nameField != null) su_nameField.text = "";
+        if (su_emailField != null) su_emailField.text = "";
+        if (su_passwordField != null) su_passwordField.text = "";
+        if (su_confirmPasswordField != null) su_confirmPasswordField.text = "";
+    }
+
+    // =========================
+    // Actions - Login
+    // =========================
+    void OnLoginClicked()
+    {
+        ValidateLoginLive();
+        if (li_loginButton == null || !li_loginButton.interactable) return;
+
+        string email = li_emailField.text.Trim();
+        string pass = li_passwordField.text;
+
+        SetLoading(true);
+        li_loginButton.interactable = false;
+
+        auth.SignInWithEmailAndPasswordAsync(email, pass).ContinueWithOnMainThread(task =>
+        {
+            SetLoading(false);
+
+            if (task.IsFaulted)
+            {
+                HandleFirebaseError(task.Exception);
+                ValidateLoginLive();
+                return;
+            }
+
+            ShowPopup("تم تسجيل الدخول بنجاح");
+            // TODO: load next scene or close auth UI
+            // SceneManager.LoadScene("Home");
+        });
+    }
+
+    // =========================
+    // Actions - Reset Password
+    // =========================
+    void OnResetClicked()
+    {
+        ValidateResetLive();
+        if (re_sendButton == null || !re_sendButton.interactable) return;
+
+        string email = re_emailField.text.Trim();
+
+        SetLoading(true);
+        re_sendButton.interactable = false;
+
+        auth.SendPasswordResetEmailAsync(email).ContinueWithOnMainThread(task =>
+        {
+            SetLoading(false);
+
+            if (task.IsFaulted)
+            {
+                HandleFirebaseError(task.Exception);
+                ValidateResetLive();
+                return;
+            }
+
+            ShowPopup("تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني");
+            // Optional: go back to login
+            // ShowPanel(loginPanel);
+        });
+    }
+
+    // =========================
+    // Firebase Errors
+    // =========================
+    void HandleFirebaseError(System.AggregateException exception)
+    {
+        foreach (var e in exception.InnerExceptions)
+        {
+            if (e is Firebase.FirebaseException firebaseEx)
+            {
+                AuthError errorCode = (AuthError)firebaseEx.ErrorCode;
+
+                // Keep your special popup for existing account if you like:
+                if (errorCode == AuthError.EmailAlreadyInUse)
+                {
+                    ShowAlreadyExistsPopup("البريد الإلكتروني مستخدم بالفعل");
+                    return;
+                }
+
+                ShowPopup(GetArabicErrorMessage(errorCode));
+                Debug.Log($"Firebase Auth error: {errorCode}");
+                return;
+            }
+        }
+
+        ShowPopup("حدث خطأ غير متوقع");
+    }
+
+    string GetArabicErrorMessage(AuthError errorCode)
+    {
+        switch (errorCode)
+        {
+            // Common
+            case AuthError.InvalidEmail:
+                return "البريد الإلكتروني غير صحيح";
+            case AuthError.NetworkRequestFailed:
+                return "فشل الاتصال بالإنترنت";
+            case AuthError.TooManyRequests:
+                return "محاولات كثيرة، حاول لاحقًا";
+
+            // Sign up
+            case AuthError.WeakPassword:
+                return "كلمة المرور ضعيفة جداً";
+
+            // Login
+            case AuthError.UserNotFound:
+                return "لا يوجد حساب بهذا البريد الإلكتروني";
+            case AuthError.WrongPassword:
+                return "كلمة المرور غير صحيحة";
+            case AuthError.InvalidCredential:
+                return "بيانات الدخول غير صحيحة";
+
+            default:
+                return "حدث خطأ أثناء العملية";
+        }
+    }
+
+    // =========================
+    // Helpers
+    // =========================
+    void SetInlineError(TextMeshProUGUI t, string msg)
+    {
+        if (t == null) return;
+        t.text = msg;
+        t.gameObject.SetActive(!string.IsNullOrEmpty(msg));
+    }
+
+    void SetLoading(bool isLoading)
+    {
+        if (loadingPanel != null) loadingPanel.SetActive(isLoading);
+    }
+
+    void ShowPopup(string message)
+    {
+        if (popupPanel == null) return;
+        popupPanel.SetActive(true);
+        popupPanel.transform.SetAsLastSibling();
+        if (popupText != null) popupText.text = message;
+    }
+
+    void HidePopup()
+    {
+        if (popupPanel != null) popupPanel.SetActive(false);
+    }
+
+    void ShowAlreadyExistsPopup(string message)
+    {
+        if (alreadyExistsPopupPanel == null) return;
+        alreadyExistsPopupPanel.SetActive(true);
+        alreadyExistsPopupPanel.transform.SetAsLastSibling();
+        if (alreadyExistsPopupText != null) alreadyExistsPopupText.text = message;
+    }
+
+    void HideAlreadyExistsPopup()
+    {
+        if (alreadyExistsPopupPanel != null)
+            alreadyExistsPopupPanel.SetActive(false);
+    }
+
+    bool HasNumber(string s)
+    {
+        foreach (char c in s)
+            if (char.IsDigit(c)) return true;
+        return false;
+    }
+
+    bool IsValidEmail(string email)
+    {
+        try
+        {
+            var addr = new System.Net.Mail.MailAddress(email);
+            return addr.Address == email;
+        }
+        catch { return false; }
+    }
+}
