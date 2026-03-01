@@ -1,8 +1,8 @@
-﻿using UnityEngine;
-using TMPro;
-using UnityEngine.UI;
-using Firebase.Auth;
+﻿using Firebase.Auth;
 using Firebase.Extensions;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
 
 public class AuthUIManager : MonoBehaviour
 {
@@ -12,7 +12,7 @@ public class AuthUIManager : MonoBehaviour
     [Header("Panels")]
     public GameObject signUpPanel;
     public GameObject loginPanel;
-    public GameObject resetPanel;
+    public GameObject resetPanel; // inside login
 
     // =========================
     // Sign Up UI
@@ -39,7 +39,7 @@ public class AuthUIManager : MonoBehaviour
     public TMP_InputField li_emailField;
     public TMP_InputField li_passwordField;
 
-    [Header("Login - Buttons")]
+    [Header("Login - Button")]
     public Button li_loginButton;
 
     [Header("Login - Inline Errors")]
@@ -52,20 +52,20 @@ public class AuthUIManager : MonoBehaviour
     [Header("Reset - Inputs")]
     public TMP_InputField re_emailField;
 
-    [Header("Reset - Buttons")]
+    [Header("Reset - Button")]
     public Button re_sendButton;
 
     [Header("Reset - Inline Errors")]
     public TextMeshProUGUI re_emailErrorText;
 
     // =========================
-    // Navigation Buttons (optional)
+    // Navigation Buttons
     // =========================
-    [Header("Navigation Buttons (optional)")]
-    public Button toLoginButton;     // from signup -> login
-    public Button toSignUpButton;    // from login -> signup
-    public Button toResetButton;     // from login -> reset
-    public Button resetBackToLoginButton; // from reset -> login
+    [Header("Navigation Buttons")]
+    public Button toLoginButton;          
+    public Button toSignUpButton;         
+    public Button toResetButton;          
+    public Button resetBackToLoginButton; 
 
     // =========================
     // Popup + Loading
@@ -87,6 +87,7 @@ public class AuthUIManager : MonoBehaviour
 
     void Start()
     {
+  
         auth = FirebaseAuth.DefaultInstance;
 
         // --- Sign up listeners ---
@@ -106,10 +107,10 @@ public class AuthUIManager : MonoBehaviour
         if (re_emailField != null) re_emailField.onValueChanged.AddListener(_ => ValidateResetLive());
 
         // --- Navigation listeners ---
-        if (toLoginButton != null) toLoginButton.onClick.AddListener(() => ShowPanel(loginPanel));
-        if (toSignUpButton != null) toSignUpButton.onClick.AddListener(() => ShowPanel(signUpPanel));
-        if (toResetButton != null) toResetButton.onClick.AddListener(() => ShowPanel(resetPanel));
-        if (resetBackToLoginButton != null) resetBackToLoginButton.onClick.AddListener(() => ShowPanel(loginPanel));
+        if (toLoginButton != null) toLoginButton.onClick.AddListener(ShowLogin);
+        if (toSignUpButton != null) toSignUpButton.onClick.AddListener(ShowSignUp);
+        if (toResetButton != null) toResetButton.onClick.AddListener(OpenReset);
+        if (resetBackToLoginButton != null) resetBackToLoginButton.onClick.AddListener(ShowLogin);
 
         // --- Popup listeners ---
         if (popupOkButton != null) popupOkButton.onClick.AddListener(HidePopup);
@@ -118,29 +119,45 @@ public class AuthUIManager : MonoBehaviour
         HidePopup();
         HideAlreadyExistsPopup();
 
-        // Initial validation
-        ValidateSignUpLive();
-        ValidateLoginLive();
-        ValidateResetLive();
-
-        // Optional: decide which panel shows first
-        // ShowPanel(loginPanel);
+        // Default
+        ShowLogin();
     }
 
     // =========================
-    // Panel Handling
+    // Navigation (Reset is subpanel)
     // =========================
-    void ShowPanel(GameObject panelToShow)
+    void ShowLogin()
     {
-        if (signUpPanel != null) signUpPanel.SetActive(panelToShow == signUpPanel);
-        if (loginPanel != null) loginPanel.SetActive(panelToShow == loginPanel);
-        if (resetPanel != null) resetPanel.SetActive(panelToShow == resetPanel);
+        if (loginPanel != null) loginPanel.SetActive(true);
+        if (signUpPanel != null) signUpPanel.SetActive(false);
+        if (resetPanel != null) resetPanel.SetActive(false);
+
+        HidePopup();
+        HideAlreadyExistsPopup();
+
+        ValidateLoginLive();
+        ValidateResetLive();
+    }
+
+    void ShowSignUp()
+    {
+        if (loginPanel != null) loginPanel.SetActive(false);
+        if (signUpPanel != null) signUpPanel.SetActive(true);
 
         HidePopup();
         HideAlreadyExistsPopup();
 
         ValidateSignUpLive();
-        ValidateLoginLive();
+    }
+
+    void OpenReset()
+    {
+        if (loginPanel != null) loginPanel.SetActive(true);
+        if (resetPanel != null) resetPanel.SetActive(true);
+
+        HidePopup();
+        HideAlreadyExistsPopup();
+
         ValidateResetLive();
     }
 
@@ -233,6 +250,9 @@ public class AuthUIManager : MonoBehaviour
     // =========================
     void OnSignUpClicked()
     {
+        HidePopup();
+        HideAlreadyExistsPopup();
+
         ValidateSignUpLive();
         if (su_signUpButton == null || !su_signUpButton.interactable) return;
 
@@ -246,6 +266,13 @@ public class AuthUIManager : MonoBehaviour
         auth.CreateUserWithEmailAndPasswordAsync(email, password).ContinueWithOnMainThread(task =>
         {
             SetLoading(false);
+
+            if (task.IsCanceled)
+            {
+                ShowPopup("تم إلغاء العملية");
+                ValidateSignUpLive();
+                return;
+            }
 
             if (task.IsFaulted)
             {
@@ -263,15 +290,14 @@ public class AuthUIManager : MonoBehaviour
     {
         UserProfile profile = new UserProfile { DisplayName = displayName };
 
-        user.UpdateUserProfileAsync(profile).ContinueWithOnMainThread(task =>
+        user.UpdateUserProfileAsync(profile).ContinueWithOnMainThread(_ =>
         {
-            // even if profile update fails, user is created; you can decide what to do.
             ShowPopup("تم إنشاء الحساب بنجاح");
             ClearSignUpFields();
             ValidateSignUpLive();
 
-            // Optional: go to login panel automatically
-            // ShowPanel(loginPanel);
+            // Optional: go to login after signup
+            ShowLogin();
         });
     }
 
@@ -288,6 +314,9 @@ public class AuthUIManager : MonoBehaviour
     // =========================
     void OnLoginClicked()
     {
+        HidePopup();
+        HideAlreadyExistsPopup();
+
         ValidateLoginLive();
         if (li_loginButton == null || !li_loginButton.interactable) return;
 
@@ -301,6 +330,13 @@ public class AuthUIManager : MonoBehaviour
         {
             SetLoading(false);
 
+            if (task.IsCanceled)
+            {
+                ShowPopup("تم إلغاء العملية");
+                ValidateLoginLive();
+                return;
+            }
+
             if (task.IsFaulted)
             {
                 HandleFirebaseError(task.Exception);
@@ -309,16 +345,23 @@ public class AuthUIManager : MonoBehaviour
             }
 
             ShowPopup("تم تسجيل الدخول بنجاح");
-            // TODO: load next scene or close auth UI
+            ValidateLoginLive();
+
             // SceneManager.LoadScene("Home");
         });
     }
 
     // =========================
-    // Actions - Reset Password
+    // Actions - Reset Password (works + feedback)
     // =========================
-    void OnResetClicked()
+    public void OnResetClicked()
     {
+
+        HidePopup();
+        HideAlreadyExistsPopup();
+
+        Debug.Log("Reset button clicked ✅");
+
         ValidateResetLive();
         if (re_sendButton == null || !re_sendButton.interactable) return;
 
@@ -330,22 +373,74 @@ public class AuthUIManager : MonoBehaviour
         auth.SendPasswordResetEmailAsync(email).ContinueWithOnMainThread(task =>
         {
             SetLoading(false);
+            re_sendButton.interactable = true;
 
-            if (task.IsFaulted)
+            if (task.IsCanceled)
             {
-                HandleFirebaseError(task.Exception);
+                ShowPopup("تم إلغاء العملية");
                 ValidateResetLive();
                 return;
             }
 
-            ShowPopup("تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني");
-            // Optional: go back to login
-            // ShowPanel(loginPanel);
+            if (task.IsFaulted)
+            {
+                HandleResetError(task.Exception);
+                ValidateResetLive();
+                return;
+            }
+
+            Debug.Log($"Reset email sent ✅ to: {email}");
+            ShowPopup($"تم إرسال رابط إعادة تعيين كلمة المرور إلى:\n{email}\n\nتحقق من البريد (Inbox/Spam).");
+
+            if (re_emailField != null) re_emailField.text = "";
+            ValidateResetLive();
+
+            // Optional: close reset subpanel after sending
+            ShowLogin();
         });
     }
 
+    void HandleResetError(System.AggregateException exception)
+    {
+        foreach (var e in exception.InnerExceptions)
+        {
+            if (e is Firebase.FirebaseException firebaseEx)
+            {
+                AuthError errorCode = (AuthError)firebaseEx.ErrorCode;
+
+                switch (errorCode)
+                {
+                    case AuthError.InvalidEmail:
+                        ShowPopup("البريد الإلكتروني غير صحيح");
+                        return;
+
+                    case AuthError.UserNotFound:
+                        // If you prefer privacy:
+                        // ShowPopup("إذا كان البريد مسجلاً لدينا، سيتم إرسال رابط إعادة التعيين.");
+                        ShowPopup("لا يوجد حساب بهذا البريد الإلكتروني");
+                        return;
+
+                    case AuthError.NetworkRequestFailed:
+                        ShowPopup("فشل الاتصال بالإنترنت");
+                        return;
+
+                    case AuthError.TooManyRequests:
+                        ShowPopup("محاولات كثيرة، حاول لاحقًا");
+                        return;
+
+                    default:
+                        ShowPopup("فشل إرسال رابط إعادة التعيين");
+                        Debug.LogError($"Reset error: {errorCode}");
+                        return;
+                }
+            }
+        }
+
+        ShowPopup("حدث خطأ غير متوقع");
+    }
+
     // =========================
-    // Firebase Errors
+    // Firebase Errors (general)
     // =========================
     void HandleFirebaseError(System.AggregateException exception)
     {
@@ -355,7 +450,6 @@ public class AuthUIManager : MonoBehaviour
             {
                 AuthError errorCode = (AuthError)firebaseEx.ErrorCode;
 
-                // Keep your special popup for existing account if you like:
                 if (errorCode == AuthError.EmailAlreadyInUse)
                 {
                     ShowAlreadyExistsPopup("البريد الإلكتروني مستخدم بالفعل");
@@ -375,7 +469,6 @@ public class AuthUIManager : MonoBehaviour
     {
         switch (errorCode)
         {
-            // Common
             case AuthError.InvalidEmail:
                 return "البريد الإلكتروني غير صحيح";
             case AuthError.NetworkRequestFailed:
@@ -383,11 +476,9 @@ public class AuthUIManager : MonoBehaviour
             case AuthError.TooManyRequests:
                 return "محاولات كثيرة، حاول لاحقًا";
 
-            // Sign up
             case AuthError.WeakPassword:
                 return "كلمة المرور ضعيفة جداً";
 
-            // Login
             case AuthError.UserNotFound:
                 return "لا يوجد حساب بهذا البريد الإلكتروني";
             case AuthError.WrongPassword:
