@@ -61,15 +61,13 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Assets\ArabicWriter\Scripts\ArabicWriter.cs" />
-    <Compile Include="Assets\Scripts\SignUpManager.cs" />
     <Compile Include="Assets\ArabicWriter\Scripts\ArabicSupport.cs" />
     <Compile Include="Assets\Scripts\FirebaseInitTest.cs" />
-    <Compile Include="Assets\Scripts\SignUpUI.cs" />
     <Compile Include="Assets\ArabicWriter\Scripts\FixText.cs" />
-    <Compile Include="Assets\send\FirebaseInit.cs" />
     <Compile Include="Assets\Scripts\AccountNavigation.cs" />
-    <Compile Include="Assets\Scripts\FirebaseAuthManager.cs" />
     <Compile Include="Assets\Scripts\CameraPermissionManager.cs" />
+    <Compile Include="Assets\Scripts\LogoutManager.cs" />
+    <Compile Include="Assets\Scripts\AuthManager.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Assets\TextMesh Pro\Shaders\TMPro.cginc" />

@@ -3214,7 +3214,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.392}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -5159,9 +5159,9 @@ MonoBehaviour:
   popupPanel: {fileID: 0}
   popupText: {fileID: 0}
   popupOkButton: {fileID: 0}
-  alreadyExistsPopupPanel: {fileID: 0}
-  alreadyExistsPopupText: {fileID: 0}
-  alreadyExistsPopupOkButton: {fileID: 0}
+  alreadyExistsPopupPanel: {fileID: 606650885}
+  alreadyExistsPopupText: {fileID: 1864466493}
+  alreadyExistsPopupOkButton: {fileID: 1303329845}
   loadingPanel: {fileID: 0}
 --- !u!4 &1336311655
 Transform:
@@ -6649,7 +6649,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0.70677185, y: 25}
+  m_AnchoredPosition: {x: 0.7067871, y: 25}
   m_SizeDelta: {x: -1.4135, y: -259.6302}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1799963389

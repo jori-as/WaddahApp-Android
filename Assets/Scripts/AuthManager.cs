@@ -4,12 +4,12 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class AuthUIManager : MonoBehaviour
+public class AuthManager : MonoBehaviour
 {
     // =========================
     // Panels
     // =========================
-    [Header("Panels")]
+    [Header("Panels")] 
     public GameObject signUpPanel;
     public GameObject loginPanel;
     public GameObject resetPanel; // inside login
